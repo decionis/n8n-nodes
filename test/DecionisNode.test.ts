@@ -45,6 +45,8 @@ function harness(options: {
   responses?: unknown[];
   error?: unknown;
   continueOnFail?: boolean;
+  /** "context": isToolExecution() says so; "type": an older n8n's tool copy of the node. */
+  asTool?: "context" | "type";
 }): Harness {
   const params: Record<string, unknown> = {
     mode: "ENFORCEMENT",
@@ -69,9 +71,11 @@ function harness(options: {
       return value ?? fallback;
     },
     getCredentials: async () => ({ apiKey: "dk_test", baseUrl: "https://api.decionis.com/" }),
-    getNode: () => NODE,
+    getNode: () =>
+      options.asTool === "type" ? { ...NODE, type: "n8n-nodes-decionis.decionisTool" } : NODE,
     getExecutionId: () => "exec-7",
     continueOnFail: () => options.continueOnFail ?? false,
+    ...(options.asTool === "context" ? { isToolExecution: () => true } : {}),
     helpers: { httpRequestWithAuthentication: http },
   } as unknown as IExecuteFunctions;
   return { context, http };
@@ -193,6 +197,41 @@ const AUTHORIZATION = {
   dossier_id: "8b6f0e1c-2a4d-4e8f-9b1a-6c3d2e1f0a9b",
   policy_version: "refunds-v3",
 };
+
+describe("Decionis node as an AI Agent tool", () => {
+  // An AI Agent reads only a tool's first output (n8n core, mapResult:
+  // result?.[0]). On three outputs, a blocked or escalated call would reach
+  // the agent as an empty result.
+  const answers = () => [
+    { ...AUTHORIZATION, verdict: "ALLOW", required_next_action: "CONTINUE", grant_id: "g-1" },
+    {
+      ...AUTHORIZATION,
+      verdict: "ESCALATE",
+      required_next_action: "AWAIT_APPROVAL",
+      escalation_id: "33333333-3333-4333-8333-333333333333",
+    },
+    { ...AUTHORIZATION, verdict: "BLOCK", required_next_action: "STOP", reason: "AMOUNT_LIMIT" },
+  ];
+  const items = () => [{ json: { n: 1 } }, { json: { n: 2 } }, { json: { n: 3 } }];
+
+  it.each(["context", "type"] as const)(
+    "returns every item on the first output, in input order (%s)",
+    async (asTool) => {
+      const outputs = await run(harness({ items: items(), responses: answers(), asTool }));
+
+      expect(outputs).toHaveLength(1);
+      expect(outputs[0]?.map((item) => item.json.input)).toEqual([{ n: 1 }, { n: 2 }, { n: 3 }]);
+      expect(outputs[0]?.map((item) => item.json.verdict)).toEqual(["ALLOW", "ESCALATE", "BLOCK"]);
+      expect(outputs[0]?.[2]?.json).toMatchObject({ next_step: "STOP", reason: "AMOUNT_LIMIT" });
+    },
+  );
+
+  it("keeps Allow, Escalate and Block as separate outputs in a workflow", async () => {
+    const outputs = await run(harness({ items: items(), responses: answers() }));
+
+    expect(outputs.map((output) => output.length)).toEqual([1, 1, 1]);
+  });
+});
 
 describe("Decionis node routing in Enforce", () => {
   it("routes on the next step: continue, await approval, notify and stop, stop", async () => {

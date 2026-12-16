@@ -1,6 +1,6 @@
 {
   "name": "n8n-nodes-decionis",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "n8n community node for Decionis. Ask Decionis before a step runs and route the item on the verdict: Allow, Escalate or Block, each backed by a signed Decision Dossier. Approved steps resume from the Decionis Approval Trigger, or instantly on n8n Cloud from the Decionis Instant Approval Trigger.",
   "keywords": [
     "n8n-community-node-package",

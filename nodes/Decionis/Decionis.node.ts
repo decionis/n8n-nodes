@@ -419,7 +419,31 @@ export class Decionis implements INodeType {
       );
     }
 
+    // An AI Agent reads only a tool's first output, so as a tool every item
+    // goes there, in input order, carrying its verdict, next step and reason.
+    // Otherwise a blocked or escalated call would reach the agent as nothing.
+    if (Decionis.runningAsTool(this)) {
+      return [outputs.flat().sort((a, b) => Decionis.itemIndex(a) - Decionis.itemIndex(b))];
+    }
     return outputs;
+  }
+
+  /**
+   * True when an AI Agent runs this node as a tool. n8n 1.9x and later say so
+   * through isToolExecution(); earlier versions run the node's tool copy,
+   * whose type name ends in "Tool".
+   */
+  static runningAsTool(context: IExecuteFunctions): boolean {
+    const probe = (context as { isToolExecution?: () => boolean }).isToolExecution;
+    if (typeof probe === "function" && probe.call(context)) return true;
+    return context.getNode().type.endsWith("Tool");
+  }
+
+  private static itemIndex(item: INodeExecutionData): number {
+    const paired = item.pairedItem;
+    return typeof paired === "object" && paired !== null && !Array.isArray(paired)
+      ? paired.item
+      : 0;
   }
 
   /** Claim Grant or Record Result, one request per item, on one output. */

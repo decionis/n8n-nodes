@@ -56,6 +56,8 @@ In Observe, each item carries `verdict`, `binding`, `next_step`, `rule`, `explan
 
 In both, the original item is under `input`, so the step on Allow can use `{{$json.input.<field>}}`. Binary data passes through unchanged.
 
+As an AI Agent tool, the node returns every item on one output, because an agent reads only a tool's first output. The agent reads `verdict`, `next_step` and `reason` to tell an allowed call from one that is waiting for approval or blocked.
+
 ## Resume after approval
 
 When Enforce sends an item to Escalate with `AWAIT_APPROVAL`, the workflow stops there. A second workflow runs the step once it is approved:
