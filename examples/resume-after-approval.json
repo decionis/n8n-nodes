@@ -1,0 +1,124 @@
+{
+  "name": "Decionis - Resume after approval",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Resume after approval\n\nRuns a step a workspace approver approved with a passkey, once, exactly as they approved it.\n\n1. Select the same **Decionis API** credential on every Decionis node here and on the Decionis node in Enforce that asked for the approval.\n2. Replace **Run The Approved Step** with the step Decionis protects. Map its fields from `{{ $('Claim Grant').item.json.action }}`, not from the original record.\n3. Keep **Run The Approved Step** on *Continue (using error output)*, so a failure is recorded as FAILED.\n\nIf Claim Grant fails, nothing runs: the approval was already used, its five minutes passed, or it wasn't approved.",
+        "height": 420,
+        "width": 420
+      },
+      "name": "Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-460, -160]
+    },
+    {
+      "parameters": {
+        "outcomes": "APPROVED"
+      },
+      "name": "Decionis Approval Trigger",
+      "type": "n8n-nodes-decionis.decionisApprovalTrigger",
+      "typeVersion": 1,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "operation": "claimGrant",
+        "escalationId": "={{ $json.escalation_id }}"
+      },
+      "name": "Claim Grant",
+      "type": "n8n-nodes-decionis.decionis",
+      "typeVersion": 2,
+      "position": [220, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://example.com/replace-with-the-protected-step",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ resource: $json.action.resource, amount: $json.action.amount, currency: $json.action.currency }) }}",
+        "options": {}
+      },
+      "name": "Run The Approved Step",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [440, 0],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "recordResult",
+        "recordEscalationId": "={{ $('Claim Grant').item.json.escalation_id }}",
+        "executionToken": "={{ $('Claim Grant').item.json.execution_token }}",
+        "claimToken": "={{ $('Claim Grant').item.json.claim_token }}",
+        "outcome": "COMMITTED",
+        "reference": "={{ $execution.id }}"
+      },
+      "name": "Record Committed",
+      "type": "n8n-nodes-decionis.decionis",
+      "typeVersion": 2,
+      "position": [680, -100]
+    },
+    {
+      "parameters": {
+        "operation": "recordResult",
+        "recordEscalationId": "={{ $('Claim Grant').item.json.escalation_id }}",
+        "executionToken": "={{ $('Claim Grant').item.json.execution_token }}",
+        "claimToken": "={{ $('Claim Grant').item.json.claim_token }}",
+        "outcome": "FAILED",
+        "reference": "={{ $execution.id }}"
+      },
+      "name": "Record Failed",
+      "type": "n8n-nodes-decionis.decionis",
+      "typeVersion": 2,
+      "position": [680, 100]
+    }
+  ],
+  "connections": {
+    "Decionis Approval Trigger": {
+      "main": [
+        [
+          {
+            "node": "Claim Grant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claim Grant": {
+      "main": [
+        [
+          {
+            "node": "Run The Approved Step",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run The Approved Step": {
+      "main": [
+        [
+          {
+            "node": "Record Committed",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Record Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

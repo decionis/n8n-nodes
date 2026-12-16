@@ -1,0 +1,17 @@
+# Build settings for the standalone public mirror. Core uses its workspace lock.
+packages:
+  - '.'
+
+overrides:
+  "css-what": "8.1.0"
+  "esbuild": "^0.25.0"
+  "isolated-vm": "5.0.4"
+  "prosemirror-view": "1.42.3"
+  "n8n-workflow>form-data": "^4.0.6"
+  "n8n-workflow>lodash": "4.18.1"
+  "n8n-workflow>zod": "3.25.76"
+  "@n8n/expression-runtime>lodash": "4.18.1"
+  "rimraf@6.0.1>glob": "14.0.6"
+  "@n8n/backend-network>qs": "6.16.1"
+  "@n8n/utils>semver": "7.8.6"
+  "@n8n/backend-common>stream-json": "3.9.0"

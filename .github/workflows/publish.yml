@@ -1,0 +1,94 @@
+name: Package Publish
+
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Verify the package or publish it to npm
+        type: choice
+        options: [verify, publish]
+        default: verify
+      npm_tag:
+        description: npm dist-tag
+        type: string
+        default: latest
+  repository_dispatch:
+    types: [publish-n8n]
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: '22.23.1'
+  NPM_VERSION: '11.16.0'
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
+      - run: npm install --global pnpm@10.34.10 --no-audit --no-fund
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: npm run typecheck && npm run lint && npm test && npm run build
+      - name: Scan the package sources and the compiled tarball contents
+        run: npx --yes @n8n/scan-community-package@1.7.1 .
+      - run: npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: n8n-package
+          path: ${{ runner.temp }}/n8n-nodes-decionis-*.tgz
+          if-no-files-found: error
+
+  publish:
+    needs: verify
+    if: >-
+      github.repository == 'decionis/n8n-nodes' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'repository_dispatch' || inputs.mode == 'publish')
+    runs-on: ubuntu-latest
+    concurrency:
+      group: n8n-npm-publish
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: n8n-package
+          path: ${{ runner.temp }}/package
+      - run: npm install --global "npm@$NPM_VERSION" --no-audit --no-fund
+      - name: Publish with npm trusted publishing and GitHub provenance
+        env:
+          REQUESTED_COMMIT: ${{ github.event.client_payload.commit }}
+          REQUESTED_VERSION: ${{ github.event.client_payload.version }}
+          NPM_TAG: ${{ inputs.npm_tag || github.event.client_payload.npm_tag || 'latest' }}
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./package.json').version")
+          if [[ "$GITHUB_EVENT_NAME" == repository_dispatch ]]; then
+            [[ "$REQUESTED_COMMIT" == "$GITHUB_SHA" && "$REQUESTED_VERSION" == "$version" ]]
+          fi
+          expected_commit=
+          if ! npm view "n8n-nodes-decionis@$version" version >/dev/null 2>&1; then
+            expected_commit=$GITHUB_SHA
+            npm publish "$RUNNER_TEMP/package/n8n-nodes-decionis-$version.tgz" --provenance --access public --tag "$NPM_TAG"
+          fi
+          for ((attempt=1; attempt<=8; attempt++)); do
+            if bash .github/scripts/VerifyPublication.sh "$version" "$expected_commit"; then exit 0; fi
+            sleep 10
+          done
+          exit 1

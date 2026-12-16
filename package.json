@@ -1,0 +1,69 @@
+{
+  "name": "n8n-nodes-decionis",
+  "version": "0.4.0",
+  "description": "n8n community node for Decionis. Ask Decionis before a step runs and route the item on the verdict: Allow, Escalate or Block, each backed by a signed Decision Dossier. Approved steps resume from the Decionis Approval Trigger, or instantly on n8n Cloud from the Decionis Instant Approval Trigger.",
+  "keywords": [
+    "n8n-community-node-package",
+    "n8n",
+    "decionis",
+    "ai-agents",
+    "approval",
+    "guardrails",
+    "decision-dossier",
+    "policy"
+  ],
+  "license": "MIT",
+  "homepage": "https://decionis.com/integrations/n8n",
+  "author": {
+    "name": "Decionis, Inc.",
+    "email": "support@decionis.com",
+    "url": "https://decionis.com"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/decionis/n8n-nodes.git"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "files": [
+    "dist",
+    "examples",
+    "README.md",
+    "LICENSE"
+  ],
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "credentials": [
+      "dist/credentials/DecionisApi.credentials.js"
+    ],
+    "nodes": [
+      "dist/nodes/Decionis/Decionis.node.js",
+      "dist/nodes/Decionis/DecionisApprovalTrigger.node.js",
+      "dist/nodes/Decionis/DecionisInstantApprovalTrigger.node.js"
+    ]
+  },
+  "scripts": {
+    "build": "tsup credentials/DecionisApi.credentials.ts nodes/Decionis/Decionis.node.ts nodes/Decionis/DecionisApprovalTrigger.node.ts nodes/Decionis/DecionisInstantApprovalTrigger.node.ts --format cjs --sourcemap --out-dir dist && cp nodes/Decionis/decionis.svg dist/nodes/Decionis/decionis.svg",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "n8n-node lint",
+    "format": "npm exec --yes --package=prettier@3.9.9 -- prettier --check .",
+    "format:fix": "npm exec --yes --package=prettier@3.9.9 -- prettier --write .",
+    "lint:fix": "n8n-node lint --fix"
+  },
+  "devDependencies": {
+    "@n8n/node-cli": "^1.6.4",
+    "@types/node": "^20.11.30",
+    "n8n-workflow": "~2.16.0",
+    "tsup": "^8.5.1",
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.9"
+  },
+  "peerDependencies": {
+    "n8n-workflow": "*"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
