@@ -4,9 +4,7 @@
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "Bundler",
-    "lib": [
-      "ES2022"
-    ],
+    "lib": ["ES2022"],
     "strict": true,
     "skipLibCheck": true,
     "noEmit": true,
@@ -15,10 +13,5 @@
     "forceConsistentCasingInFileNames": true,
     "baseUrl": "."
   },
-  "include": [
-    "credentials/**/*.ts",
-    "nodes/**/*.ts",
-    "test/**/*.ts",
-    "vitest.config.ts"
-  ]
+  "include": ["credentials/**/*.ts", "nodes/**/*.ts", "test/**/*.ts", "vitest.config.ts"]
 }

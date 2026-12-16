@@ -1,6 +1,6 @@
 # Build settings for the standalone public mirror. Core uses its workspace lock.
 packages:
-  - '.'
+  - "."
 
 overrides:
   "css-what": "8.1.0"
