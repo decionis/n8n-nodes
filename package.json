@@ -48,8 +48,8 @@
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "n8n-node lint",
-    "format": "npm exec --yes --package=prettier@3.9.9 -- prettier --check .",
-    "format:fix": "npm exec --yes --package=prettier@3.9.9 -- prettier --write .",
+    "format": "prettier --check .",
+    "format:fix": "prettier --write .",
     "lint:fix": "n8n-node lint --fix"
   },
   "devDependencies": {

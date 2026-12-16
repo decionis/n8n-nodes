@@ -15,3 +15,8 @@ overrides:
   "@n8n/backend-network>qs": "6.16.1"
   "@n8n/utils>semver": "7.8.6"
   "@n8n/backend-common>stream-json": "3.9.0"
+
+# The n8n CLI starts eslint as a shell command when it lints the node.
+publicHoistPattern:
+  - eslint
+  - prettier
