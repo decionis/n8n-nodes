@@ -99,7 +99,10 @@ describe("Decionis node description", () => {
   it("is named Decionis and requires the Decionis API credential", () => {
     expect(description.displayName).toBe("Decionis");
     expect(description.name).toBe("decionis");
-    expect(description.icon).toBe("file:decionis.svg");
+    expect(description.icon).toEqual({
+      light: "file:decionis.svg",
+      dark: "file:decionis.dark.svg",
+    });
     expect(description.credentials).toEqual([{ name: "decionisApi", required: true }]);
   });
 
@@ -140,10 +143,34 @@ describe("Decionis node description", () => {
     ]);
   });
 
-  it("defaults the idempotency key to the execution and item, and lets you override it", () => {
-    const key = description.properties.find((property) => property.name === "idempotencyKey");
-    expect(key?.type).toBe("string");
-    expect(key?.default).toBe("={{$execution.id}}-{{$itemIndex}}");
+  it("keeps optional Evaluate fields under Additional Fields, with typed Details", () => {
+    // n8n verification: a top-level field is required or lives in a collection,
+    // and facts are typed parameters rather than a free-form JSON field.
+    const additional = description.properties.find(
+      (property) => property.name === "additionalFields",
+    );
+    expect(additional?.type).toBe("collection");
+    const fields = (additional?.options ?? []) as Array<{ name: string; type: string }>;
+    expect(fields.map((field) => field.name)).toEqual([
+      "amount",
+      "currency",
+      "details",
+      "idempotencyKey",
+    ]);
+    expect(fields.find((field) => field.name === "details")?.type).toBe("fixedCollection");
+    for (const name of ["amount", "currency", "details", "idempotencyKey", "reference"]) {
+      expect(description.properties.find((property) => property.name === name)).toBeUndefined();
+    }
+  });
+
+  it("requires Outcome on Record Result and keeps Reference under its Options", () => {
+    const outcome = description.properties.find((property) => property.name === "outcome");
+    expect(outcome?.required).toBe(true);
+    const recordOptions = description.properties.find(
+      (property) => property.name === "recordOptions",
+    );
+    expect(recordOptions?.type).toBe("collection");
+    expect((recordOptions?.options ?? []).map((option) => option.name)).toEqual(["reference"]);
   });
 
   it("asks for no organization ID anywhere", () => {
@@ -481,6 +508,79 @@ describe("Decionis node request", () => {
   });
 });
 
+describe("Decionis node Additional Fields", () => {
+  it("sends Amount, Currency, the Details pairs and the key from Additional Fields", async () => {
+    const h = harness({
+      params: {
+        additionalFields: {
+          amount: "2500",
+          currency: "usd",
+          details: {
+            detail: [
+              { name: "vendor", value: "Acme" },
+              { name: "", value: "ignored" },
+              { name: "tier", value: "gold" },
+            ],
+          },
+          idempotencyKey: "evt-1",
+        },
+      },
+      responses: [{ ...AUTHORIZATION, verdict: "ALLOW", required_next_action: "CONTINUE" }],
+    });
+    await run(h);
+
+    expect(requestOf(h).body).toMatchObject({
+      amount: 2500,
+      currency: "USD",
+      idempotency_key: "evt-1",
+      context: { vendor: "Acme", tier: "gold" },
+    });
+    expect(Object.keys(requestOf(h).body.context as object)).not.toContain("");
+  });
+
+  it("keys each item by execution and item when no key is set, in Observe too", async () => {
+    const h = harness({
+      params: { mode: "SHADOW" },
+      items: [{ json: {} }, { json: {} }],
+      responses: [EVALUATION, EVALUATION],
+    });
+    await run(h);
+
+    expect(requestOf(h, 0).headers["Idempotency-Key"]).toBe("exec-7-0");
+    expect(requestOf(h, 1).headers["Idempotency-Key"]).toBe("exec-7-1");
+  });
+
+  it("still reads a workflow saved on 0.4, with the fields at the top level", async () => {
+    const h = harness({
+      params: {
+        amount: "99",
+        currency: "eur",
+        details: '{"reason":"duplicate"}',
+        idempotencyKey: "legacy-1",
+      },
+      responses: [{ ...AUTHORIZATION, verdict: "ALLOW", required_next_action: "CONTINUE" }],
+    });
+    await run(h);
+
+    expect(requestOf(h).body).toMatchObject({
+      amount: 99,
+      currency: "EUR",
+      idempotency_key: "legacy-1",
+      context: { reason: "duplicate" },
+    });
+  });
+
+  it("prefers Additional Fields over a leftover top-level value", async () => {
+    const h = harness({
+      params: { amount: "1", additionalFields: { amount: "2" } },
+      responses: [{ ...AUTHORIZATION, verdict: "ALLOW", required_next_action: "CONTINUE" }],
+    });
+    await run(h);
+
+    expect(requestOf(h).body.amount).toBe(2);
+  });
+});
+
 describe("Decionis node errors in Enforce", () => {
   const cases: [number, RegExp][] = [
     [401, /did not accept the API key \(401\)/],
@@ -625,8 +725,18 @@ describe("Decionis node Record Result", () => {
     executionToken: "eyJ.exec",
     claimToken: "c".repeat(43),
     outcome: "COMMITTED",
-    reference: "pay_42",
+    recordOptions: { reference: "pay_42" },
   };
+
+  it("references this execution when no Reference is set", async () => {
+    const h = harness({
+      params: { ...params, recordOptions: {} },
+      responses: [{ recorded: true, outcome: "COMMITTED", reason_codes: [] }],
+    });
+    await run(h);
+
+    expect(requestOf(h).body.reference).toBe("exec-7");
+  });
 
   it("records the outcome on one output", async () => {
     const recorded = {

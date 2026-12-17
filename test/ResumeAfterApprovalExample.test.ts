@@ -46,6 +46,7 @@ describe("Resume after approval example", () => {
       operation: "recordResult",
       outcome: "COMMITTED",
       claimToken: "={{ $('Claim Grant').item.json.claim_token }}",
+      recordOptions: { reference: "={{ $execution.id }}" },
     });
     expect(node("Record Failed")?.parameters).toMatchObject({
       operation: "recordResult",

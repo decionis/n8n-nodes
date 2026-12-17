@@ -1,6 +1,6 @@
 {
   "name": "n8n-nodes-decionis",
-  "version": "0.4.2",
+  "version": "0.5.0",
   "description": "n8n community node for Decionis. Ask Decionis before a step runs and route the item on the verdict: Allow, Escalate or Block, each backed by a signed Decision Dossier. Approved steps resume from the Decionis Approval Trigger, or instantly on n8n Cloud from the Decionis Instant Approval Trigger.",
   "keywords": [
     "n8n-community-node-package",
@@ -44,7 +44,7 @@
     ]
   },
   "scripts": {
-    "build": "tsup credentials/DecionisApi.credentials.ts nodes/Decionis/Decionis.node.ts nodes/Decionis/DecionisApprovalTrigger.node.ts nodes/Decionis/DecionisInstantApprovalTrigger.node.ts --format cjs --sourcemap --out-dir dist && cp nodes/Decionis/decionis.svg dist/nodes/Decionis/decionis.svg",
+    "build": "tsup credentials/DecionisApi.credentials.ts nodes/Decionis/Decionis.node.ts nodes/Decionis/DecionisApprovalTrigger.node.ts nodes/Decionis/DecionisInstantApprovalTrigger.node.ts --format cjs --sourcemap --out-dir dist && cp nodes/Decionis/decionis.svg nodes/Decionis/decionis.dark.svg dist/nodes/Decionis/",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "n8n-node lint",

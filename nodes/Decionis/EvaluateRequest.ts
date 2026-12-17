@@ -87,6 +87,22 @@ export class EvaluateRequest {
     return parsed;
   }
 
+  /**
+   * The Details field's name/value pairs as one object. Pairs with no name
+   * are skipped; a repeated name keeps its last value.
+   */
+  static pairs(value: unknown): Record<string, unknown> {
+    const rows = EvaluateRequest.isObject(value) ? value.detail : undefined;
+    const out: Record<string, unknown> = {};
+    if (!Array.isArray(rows)) return out;
+    for (const row of rows) {
+      if (!EvaluateRequest.isObject(row)) continue;
+      const name = EvaluateRequest.text(row.name);
+      if (name) out[name] = row.value;
+    }
+    return out;
+  }
+
   /** JSON.parse that answers INVALID_JSON instead of throwing. */
   private static parseJson(text: string): unknown {
     try {

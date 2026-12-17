@@ -1,3 +1,7 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
 import { describe, expect, it } from "vitest";
 
 import { DecionisApi } from "../credentials/DecionisApi.credentials";
@@ -8,6 +12,25 @@ describe("DecionisApi credential", () => {
   it("declares the credential identity", () => {
     expect(credential.name).toBe("decionisApi");
     expect(credential.displayName).toBe("Decionis API");
+  });
+
+  it("shows the Decionis mark for light and dark themes, and both files ship", () => {
+    expect(credential.icon).toEqual({
+      light: "file:../nodes/Decionis/decionis.svg",
+      dark: "file:../nodes/Decionis/decionis.dark.svg",
+    });
+    const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+    for (const file of ["decionis.svg", "decionis.dark.svg"]) {
+      const svg = readFileSync(join(root, "nodes", "Decionis", file), "utf8");
+      expect(svg).toMatch(/^<svg /);
+      expect(svg).not.toContain("<image");
+    }
+    const build = (
+      JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {
+        scripts: { build: string };
+      }
+    ).scripts.build;
+    expect(build).toContain("decionis.dark.svg");
   });
 
   it("masks the API key and defaults the base URL to production", () => {

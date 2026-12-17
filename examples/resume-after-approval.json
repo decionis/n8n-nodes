@@ -53,7 +53,9 @@
         "executionToken": "={{ $('Claim Grant').item.json.execution_token }}",
         "claimToken": "={{ $('Claim Grant').item.json.claim_token }}",
         "outcome": "COMMITTED",
-        "reference": "={{ $execution.id }}"
+        "recordOptions": {
+          "reference": "={{ $execution.id }}"
+        }
       },
       "name": "Record Committed",
       "type": "n8n-nodes-decionis.decionis",
@@ -67,7 +69,9 @@
         "executionToken": "={{ $('Claim Grant').item.json.execution_token }}",
         "claimToken": "={{ $('Claim Grant').item.json.claim_token }}",
         "outcome": "FAILED",
-        "reference": "={{ $execution.id }}"
+        "recordOptions": {
+          "reference": "={{ $execution.id }}"
+        }
       },
       "name": "Record Failed",
       "type": "n8n-nodes-decionis.decionis",

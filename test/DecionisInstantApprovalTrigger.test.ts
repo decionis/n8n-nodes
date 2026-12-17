@@ -76,6 +76,11 @@ describe("Decionis Instant Approval Trigger", () => {
     expect(description.credentials).toEqual([{ name: "decionisApi", required: true }]);
     const outcomes = description.properties.find((property) => property.name === "outcomes");
     expect(outcomes?.default).toBe("APPROVED");
+    expect(outcomes?.required).toBe(true);
+    expect(description.icon).toEqual({
+      light: "file:decionis.svg",
+      dark: "file:decionis.dark.svg",
+    });
   });
 
   it("registers the n8n webhook URL for approval outcomes and remembers the subscription", async () => {

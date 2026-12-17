@@ -45,7 +45,7 @@ export class Decionis implements INodeType {
   description: INodeTypeDescription = {
     displayName: "Decionis",
     name: "decionis",
-    icon: "file:decionis.svg",
+    icon: { light: "file:decionis.svg", dark: "file:decionis.dark.svg" },
     usableAsTool: true,
     group: ["transform"],
     version: 2,
@@ -134,40 +134,72 @@ export class Decionis implements INodeType {
           "A stable name for what the next step does, such as ISSUE_REFUND or APPROVE_INVOICE. Your policies match on it.",
       },
       {
-        displayName: "Amount",
-        name: "amount",
+        displayName: "Additional Fields",
+        name: "additionalFields",
         displayOptions: EVALUATE,
-        type: "string",
-        default: "",
-        placeholder: "129.99",
-        description: "The amount the step moves or commits, for policies with amount limits",
-      },
-      {
-        displayName: "Currency",
-        name: "currency",
-        displayOptions: EVALUATE,
-        type: "string",
-        default: "",
-        placeholder: "USD",
-        description: "The ISO 4217 currency code of the amount",
-      },
-      {
-        displayName: "Details",
-        name: "details",
-        displayOptions: EVALUATE,
-        type: "json",
-        default: "{}",
-        description:
-          "The facts your policies read, as a JSON object. Map fields from earlier steps, such as the customer, the order or the reason.",
-      },
-      {
-        displayName: "Idempotency Key",
-        name: "idempotencyKey",
-        displayOptions: EVALUATE,
-        type: "string",
-        default: "={{$execution.id}}-{{$itemIndex}}",
-        description:
-          "Decionis returns the same decision for a repeated key, so a retry never decides twice. Map your own event or transaction ID to make it stable across runs.",
+        type: "collection",
+        placeholder: "Add Field",
+        default: {},
+        options: [
+          {
+            displayName: "Amount",
+            name: "amount",
+            type: "string",
+            default: "",
+            placeholder: "129.99",
+            description: "The amount the step moves or commits, for policies with amount limits",
+          },
+          {
+            displayName: "Currency",
+            name: "currency",
+            type: "string",
+            default: "",
+            placeholder: "USD",
+            description: "The ISO 4217 currency code of the amount",
+          },
+          {
+            displayName: "Details",
+            name: "details",
+            type: "fixedCollection",
+            typeOptions: { multipleValues: true },
+            placeholder: "Add Detail",
+            default: {},
+            description:
+              "The facts your policies read, such as the customer, the order or the reason. Map each value from an earlier step.",
+            options: [
+              {
+                displayName: "Detail",
+                name: "detail",
+                values: [
+                  {
+                    displayName: "Name",
+                    name: "name",
+                    type: "string",
+                    default: "",
+                    placeholder: "customer_tier",
+                    description: "The name your policies use for this fact",
+                  },
+                  {
+                    displayName: "Value",
+                    name: "value",
+                    type: "string",
+                    default: "",
+                    description: "The fact itself, usually mapped from an earlier step",
+                  },
+                ],
+              },
+            ],
+          },
+          {
+            displayName: "Idempotency Key",
+            name: "idempotencyKey",
+            type: "string",
+            default: "",
+            placeholder: "{{ $json.event_id }}",
+            description:
+              "Decionis returns the same decision for a repeated key, so a retry never decides twice. Defaults to this execution and item; map your own event or transaction ID to make it stable across runs.",
+          },
+        ],
       },
       {
         displayName: "Options",
@@ -193,11 +225,12 @@ export class Decionis implements INodeType {
             description: "The kind of actor, such as AUTOMATION, AGENT or USER",
           },
           {
-            displayName: "Additional Context",
+            displayName: "Additional Context (JSON)",
             name: "additionalContext",
             type: "json",
             default: "{}",
-            description: "More facts for your policies, merged over Details, such as risk_score",
+            description:
+              "A whole JSON object of facts at once, such as the incoming item, merged over Details. Use Details for individual facts.",
           },
           {
             displayName: "Affected Resource",
@@ -305,16 +338,27 @@ export class Decionis implements INodeType {
           },
         ],
         default: "COMMITTED",
+        required: true,
         displayOptions: RECORD,
       },
       {
-        displayName: "Reference",
-        name: "reference",
-        type: "string",
-        default: "={{$execution.id}}",
-        description:
-          "The record the protected step created or changed, such as a payment or ticket ID. Defaults to this execution.",
+        displayName: "Options",
+        name: "recordOptions",
+        type: "collection",
+        placeholder: "Add Option",
+        default: {},
         displayOptions: RECORD,
+        options: [
+          {
+            displayName: "Reference",
+            name: "reference",
+            type: "string",
+            default: "",
+            placeholder: "{{ $json.payment_id }}",
+            description:
+              "The record the protected step created or changed, such as a payment or ticket ID. Defaults to this execution.",
+          },
+        ],
       },
     ],
   };
@@ -349,13 +393,19 @@ export class Decionis implements INodeType {
       try {
         const credentials = await this.getCredentials("decionisApi", itemIndex);
         const options = this.getNodeParameter("options", itemIndex, {}) as IDataObject;
+        const additional = this.getNodeParameter("additionalFields", itemIndex, {}) as IDataObject;
         const fields = {
           decisionType: this.getNodeParameter("decisionType", itemIndex),
           mode,
-          amount: this.getNodeParameter("amount", itemIndex, ""),
-          currency: this.getNodeParameter("currency", itemIndex, ""),
-          details: this.getNodeParameter("details", itemIndex, {}),
-          idempotencyKey: this.getNodeParameter("idempotencyKey", itemIndex, ""),
+          amount: Decionis.field.call(this, additional, "amount", itemIndex),
+          currency: Decionis.field.call(this, additional, "currency", itemIndex),
+          details:
+            additional.details !== undefined
+              ? EvaluateRequest.pairs(additional.details)
+              : this.getNodeParameter("details", itemIndex, {}),
+          idempotencyKey:
+            Decionis.field.call(this, additional, "idempotencyKey", itemIndex) ||
+            `${this.getExecutionId()}-${itemIndex}`,
           additionalContext: options.additionalContext,
           actorId: options.actorId,
           actorType: options.actorType,
@@ -429,6 +479,22 @@ export class Decionis implements INodeType {
   }
 
   /**
+   * A field from its collection. Before 0.5.0 Amount, Currency, Idempotency
+   * Key and Reference were top-level parameters; a workflow saved then still
+   * carries them there, so they are read when the collection doesn't set the
+   * field.
+   */
+  static field(
+    this: IExecuteFunctions,
+    collection: IDataObject,
+    name: string,
+    itemIndex: number,
+  ): string {
+    const value = collection[name] ?? this.getNodeParameter(name, itemIndex, "");
+    return value === undefined || value === null ? "" : String(value).trim();
+  }
+
+  /**
    * True when an AI Agent runs this node as a tool. n8n 1.9x and later say so
    * through isToolExecution(); earlier versions run the node's tool copy,
    * whose type name ends in "Tool".
@@ -470,7 +536,13 @@ export class Decionis implements INodeType {
               executionToken: this.getNodeParameter("executionToken", itemIndex, ""),
               claimToken: this.getNodeParameter("claimToken", itemIndex, ""),
               outcome: this.getNodeParameter("outcome", itemIndex, "COMMITTED"),
-              reference: this.getNodeParameter("reference", itemIndex, ""),
+              reference:
+                Decionis.field.call(
+                  this,
+                  this.getNodeParameter("recordOptions", itemIndex, {}) as IDataObject,
+                  "reference",
+                  itemIndex,
+                ) || this.getExecutionId(),
             });
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);

@@ -24,7 +24,7 @@ export class DecionisInstantApprovalTrigger implements INodeType {
   description: INodeTypeDescription = {
     displayName: "Decionis Instant Approval Trigger",
     name: "decionisInstantApprovalTrigger",
-    icon: "file:decionis.svg",
+    icon: { light: "file:decionis.svg", dark: "file:decionis.dark.svg" },
     group: ["trigger"],
     version: 1,
     subtitle: '={{$parameter["outcomes"] === "ALL" ? "All outcomes" : "Approved"}}',
@@ -76,6 +76,7 @@ export class DecionisInstantApprovalTrigger implements INodeType {
           },
         ],
         default: "APPROVED",
+        required: true,
       },
     ],
   };

@@ -43,10 +43,15 @@ Saving the credential checks the key.
 ## Fields
 
 - **Action**: a stable name for what the next step does, such as `ISSUE_REFUND`. Your policies match on it.
-- **Amount** and **Currency**: for policies with amount limits.
-- **Details**: the facts your policies read, as a JSON object mapped from earlier steps.
-- **Idempotency Key**: defaults to `{{$execution.id}}-{{$itemIndex}}`. Decionis returns the same decision for a repeated key, so a retry never decides twice. Map your own event or transaction ID to keep the key stable across runs.
-- **Options**: Actor ID, Actor Type, Additional Context, Affected Resource, Environment, Policy and Workflow Key. In Enforce, Affected Resource names what the approver sees and what Claim Grant returns; Actor Type is used in Observe only.
+- **Additional Fields**, all optional:
+  - **Amount** and **Currency**: for policies with amount limits.
+  - **Details**: the facts your policies read, as name and value pairs mapped from earlier steps.
+  - **Idempotency Key**: defaults to this execution and item. Decionis returns the same decision for a repeated key, so a retry never decides twice. Map your own event or transaction ID to keep the key stable across runs.
+- **Options**: Actor ID, Actor Type, Additional Context (a whole JSON object, merged over Details), Affected Resource, Environment, Policy and Workflow Key. In Enforce, Affected Resource names what the approver sees and what Claim Grant returns; Actor Type is used in Observe only.
+
+### Upgrading from 0.4
+
+In 0.5.0, Amount, Currency, Details and Idempotency Key moved under **Additional Fields**, and Record Result's Reference moved under its **Options**. A workflow saved on 0.4 keeps working: the node still reads the old values. When you next edit and save the node, n8n drops the old values, so add them again first: Amount, Currency and Idempotency Key under Additional Fields, and a Details JSON object unchanged under Options › Additional Context.
 
 ## Output
 

@@ -20,7 +20,10 @@ export class DecionisApi implements ICredentialType {
 
   displayName = "Decionis API";
 
-  icon: Icon = "file:../nodes/Decionis/decionis.svg";
+  icon: Icon = {
+    light: "file:../nodes/Decionis/decionis.svg",
+    dark: "file:../nodes/Decionis/decionis.dark.svg",
+  };
 
   documentationUrl = "https://decionis.com/integrations/n8n";
 

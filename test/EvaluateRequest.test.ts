@@ -105,3 +105,24 @@ describe("EvaluateRequest.build", () => {
     expect(request.headers).not.toHaveProperty("Idempotency-Key");
   });
 });
+
+describe("EvaluateRequest.pairs", () => {
+  it("turns the Details pairs into one object, skipping unnamed rows", () => {
+    expect(
+      EvaluateRequest.pairs({
+        detail: [
+          { name: "vendor", value: "Acme" },
+          { name: " ", value: "skipped" },
+          { name: "vendor", value: "Globex" },
+          { name: "risk", value: 0.4 },
+        ],
+      }),
+    ).toEqual({ vendor: "Globex", risk: 0.4 });
+  });
+
+  it("answers an empty object for anything else", () => {
+    expect(EvaluateRequest.pairs(undefined)).toEqual({});
+    expect(EvaluateRequest.pairs({})).toEqual({});
+    expect(EvaluateRequest.pairs("{}")).toEqual({});
+  });
+});

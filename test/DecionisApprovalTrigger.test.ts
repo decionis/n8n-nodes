@@ -58,6 +58,11 @@ describe("Decionis Approval Trigger", () => {
     expect(description.credentials).toEqual([{ name: "decionisApi", required: true }]);
     const outcomes = description.properties.find((property) => property.name === "outcomes");
     expect(outcomes?.default).toBe("APPROVED");
+    expect(outcomes?.required).toBe(true);
+    expect(description.icon).toEqual({
+      light: "file:decionis.svg",
+      dark: "file:decionis.dark.svg",
+    });
   });
 
   it("records a baseline first, then emits only new outcomes", async () => {
